@@ -45,9 +45,9 @@ export default function HomeLayout() {
       <Tabs.Screen
         name="other"
         options={{
-          title: "Other",
+          title: "History",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="grid-outline" size={size} color={color} />
+            <Ionicons name="time-outline" size={size} color={color} />
           ),
         }}
       />

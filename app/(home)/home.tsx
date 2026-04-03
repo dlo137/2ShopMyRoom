@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,50 +8,53 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
-// TODO: connect useGenerate hook (hooks/useGenerate.ts)
-// const { status, generatedImageUrl, products, error, startGeneration } = useGenerate();
+import { useGenerate } from '../../hooks/useGenerate';
+import { STYLES } from '../../lib/nanoBanana';
+import { colors, radius } from '../../lib/theme';
+import RoomUploader, { LoadingStatus } from '../../components/paywall/RoomUploader';
+import RoomSelector from '../../components/paywall/RoomSelector';
+import StyleSelector from '../../components/paywall/StyleSelector';
 
-// TODO: connect STYLES constant (lib/nanoBanana.ts)
-const STYLES_PLACEHOLDER = ['Modern', 'Minimalist', 'Bohemian', 'Scandinavian', 'Industrial'];
+const spacing = { lg: 20 };
 
-// TODO: connect ROOMS constant (lib/nanoBanana.ts or similar)
-const ROOMS_PLACEHOLDER = ['Living Room', 'Bedroom', 'Kitchen', 'Bathroom', 'Office'];
-
-// TODO: replace with useRouter from expo-router once /results screen exists
-// const router = useRouter();
-
-// ─── Inline theme tokens (replace with lib/theme import once created) ─────────
-const colors = {
+// Colors not in lib/theme (app-specific)
+const local = {
   bg: '#F9F9F8',
-  surface: '#FFFFFF',
-  surfaceSecondary: '#F0EFED',
-  text: '#1A1A18',
-  textSecondary: '#6B6B68',
-  textMuted: '#A3A39F',
-  primary: '#6366f1',
   pro: '#7C3AED',
   proBg: '#EDE9FE',
-  border: '#E5E5E3',
   error: '#DC2626',
   errorBg: '#FEF2F2',
 };
-const spacing = { lg: 20 };
-const radius = { sm: 8, md: 12, lg: 16, full: 999 };
+
+const LOADING_STATUSES: LoadingStatus[] = ['uploading', 'generating', 'extracting', 'searching', 'saving'];
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState('Modern');
   const [selectedRoom, setSelectedRoom] = useState('Living Room');
 
-  // TODO: wire imageUri to RoomUploader component (components/RoomUploader.tsx)
-  const imageUri: string | null = null;
+  const { status, generatedImageUrl, products, error, startGeneration } = useGenerate();
 
-  // TODO: wire isGenerating to useGenerate hook status
-  const isGenerating = false;
-  const canGenerate = imageUri !== null && !isGenerating;
+  useEffect(() => {
+    if (status === 'done' && generatedImageUrl) {
+      router.push({
+        pathname: '/results',
+        params: {
+          generatedImageUrl,
+          originalImageUri: imageUri ?? '',
+          productsJson: JSON.stringify(products),
+          selectedStyle,
+        },
+      });
+    }
+  }, [status, generatedImageUrl]);
 
-  // TODO: wire error to useGenerate hook
-  const error: string | null = null;
+  const isLoading = LOADING_STATUSES.includes(status as LoadingStatus);
+  const loadingStatus = isLoading ? (status as LoadingStatus) : undefined;
+  const canGenerate = imageUri !== null && !isLoading;
 
   return (
     <SafeAreaView style={s.safe}>
@@ -67,85 +70,57 @@ export default function HomeScreen() {
             <Text style={s.subtitle}>AI Interior Design</Text>
           </View>
           <View style={s.headerBadge}>
-            <Ionicons name="sparkles" size={12} color={colors.pro} />
+            <Ionicons name="sparkles" size={12} color={local.pro} />
             <Text style={s.headerBadgeText}>AI</Text>
           </View>
         </View>
 
-        {/* Upload zone — TODO: replace with <RoomUploader> (components/RoomUploader.tsx) */}
-        <View style={s.uploaderPlaceholder}>
-          <Ionicons name="image-outline" size={40} color={colors.textMuted} />
-          <Text style={s.uploaderPlaceholderText}>Tap to upload a room photo</Text>
-          <Text style={s.uploaderPlaceholderSub}>TODO: wire RoomUploader component</Text>
-        </View>
+        {/* Upload zone */}
+        <RoomUploader
+          imageUri={imageUri}
+          onImageSelected={setImageUri}
+          isLoading={isLoading}
+          loadingStatus={loadingStatus}
+        />
 
-        {/* Room picker — TODO: replace with <RoomSelector> (components/RoomSelector.tsx) */}
+        {/* Room picker */}
         <View style={s.section}>
           <Text style={s.sectionLabel}>Choose a Room</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.chipRow}
-          >
-            {ROOMS_PLACEHOLDER.map((room) => {
-              const active = room === selectedRoom;
-              return (
-                <TouchableOpacity
-                  key={room}
-                  style={[s.chip, active && s.chipActive]}
-                  onPress={() => setSelectedRoom(room)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[s.chipText, active && s.chipTextActive]}>{room}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+          <RoomSelector
+            selectedRoom={selectedRoom}
+            onRoomSelect={setSelectedRoom}
+          />
         </View>
 
-        {/* Style picker — TODO: replace with <StyleSelector> (components/StyleSelector.tsx) */}
+        {/* Style picker */}
         <View style={s.section}>
           <Text style={s.sectionLabel}>Choose a Style</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={s.chipRow}
-          >
-            {STYLES_PLACEHOLDER.map((style) => {
-              const active = style === selectedStyle;
-              return (
-                <TouchableOpacity
-                  key={style}
-                  style={[s.chip, active && s.chipActive]}
-                  onPress={() => setSelectedStyle(style)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[s.chipText, active && s.chipTextActive]}>{style}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+          <StyleSelector
+            styles={STYLES}
+            selectedStyle={selectedStyle}
+            onStyleSelect={setSelectedStyle}
+          />
         </View>
 
         {/* Error banner */}
         {error && (
           <View style={s.errorBanner}>
-            <Ionicons name="alert-circle-outline" size={15} color={colors.error} />
+            <Ionicons name="alert-circle-outline" size={15} color={local.error} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         )}
+
       </ScrollView>
 
       {/* Sticky footer CTA */}
       <View style={s.footer}>
-        {!imageUri && !isGenerating && (
+        {!imageUri && !isLoading && (
           <Text style={s.footerHint}>Upload a room photo to get started</Text>
         )}
-        {/* TODO: wire onPress to startGeneration(imageUri, selectedStyle, selectedRoom) */}
         <TouchableOpacity
           style={[s.generateButton, !canGenerate && s.generateButtonDisabled]}
           onPress={() => {
-            // TODO: imageUri && startGeneration(imageUri, selectedStyle, selectedRoom)
+            if (imageUri) startGeneration(imageUri, selectedStyle, selectedRoom);
           }}
           disabled={!canGenerate}
           activeOpacity={0.85}
@@ -156,7 +131,7 @@ export default function HomeScreen() {
             color={canGenerate ? '#fff' : '#aaa'}
           />
           <Text style={[s.generateButtonText, !canGenerate && s.generateButtonTextDisabled]}>
-            {isGenerating ? 'Generating Design...' : 'Generate Design'}
+            {isLoading ? 'Generating Design...' : 'Generate Design'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -167,7 +142,7 @@ export default function HomeScreen() {
 const s = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: local.bg,
   },
   scroll: {
     paddingBottom: 24,
@@ -199,7 +174,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.proBg,
+    backgroundColor: local.proBg,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
@@ -207,30 +182,7 @@ const s = StyleSheet.create({
   headerBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.pro,
-  },
-
-  // Upload placeholder
-  uploaderPlaceholder: {
-    marginHorizontal: spacing.lg,
-    height: 180,
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  uploaderPlaceholderText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  uploaderPlaceholderSub: {
-    fontSize: 11,
-    color: colors.textMuted,
+    color: local.pro,
   },
 
   // Section
@@ -244,40 +196,13 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
 
-  // Chip row (placeholder for RoomSelector / StyleSelector)
-  chipRow: {
-    paddingHorizontal: spacing.lg,
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textSecondary,
-  },
-  chipTextActive: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-
   // Error
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
     marginHorizontal: spacing.lg,
-    backgroundColor: colors.errorBg,
+    backgroundColor: local.errorBg,
     padding: 12,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -286,7 +211,7 @@ const s = StyleSheet.create({
   errorText: {
     flex: 1,
     fontSize: 13,
-    color: colors.error,
+    color: local.error,
     lineHeight: 18,
   },
 
@@ -295,7 +220,7 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: 12,
     paddingBottom: 8,
-    backgroundColor: colors.bg,
+    backgroundColor: local.bg,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     gap: 8,

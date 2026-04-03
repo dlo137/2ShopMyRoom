@@ -12,14 +12,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
 
-// TODO: replace with real hook once created (hooks/useHistory.ts)
-// import { useHistory, GenerationWithProducts } from '../../hooks/useHistory';
-
-// TODO: replace with real type once created (types/product.ts)
-// import { ProductResult } from '../../types/product';
-
-// ─── Inline theme tokens (replace with lib/theme import once created) ─────────
 const colors = {
   bg: '#F9F9F8',
   surface: '#FFFFFF',
@@ -34,7 +29,6 @@ const colors = {
 const spacing = { lg: 20, xxxl: 40 };
 const radius = { lg: 16, full: 999 };
 
-// ─── Local type (remove once types/product.ts exists) ────────────────────────
 type GenerationWithProducts = {
   id: string;
   user_id: string;
@@ -46,79 +40,50 @@ type GenerationWithProducts = {
   products: any[];
 };
 
-// ─── Mock data (remove once useHistory hook exists) ───────────────────────────
-const MOCK_GENERATIONS: GenerationWithProducts[] = [
-  {
-    id: '1',
-    user_id: 'placeholder',
-    original_image_url: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400',
-    generated_image_url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400',
-    style: 'Modern',
-    status: 'complete',
-    created_at: new Date().toISOString(),
-    products: [{}, {}, {}],
-  },
-  {
-    id: '2',
-    user_id: 'placeholder',
-    original_image_url: 'https://images.unsplash.com/photo-1560448204-603b3fc33ddc?w=400',
-    generated_image_url: 'https://images.unsplash.com/photo-1617103996702-96ff29b1c467?w=400',
-    style: 'Scandinavian',
-    status: 'complete',
-    created_at: new Date(Date.now() - 86400000).toISOString(),
-    products: [{}, {}],
-  },
-  {
-    id: '3',
-    user_id: 'placeholder',
-    original_image_url: 'https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=400',
-    generated_image_url: 'https://images.unsplash.com/photo-1631679706909-1844bbd07221?w=400',
-    style: 'Bohemian',
-    status: 'complete',
-    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-    products: [{}, {}, {}, {}],
-  },
-  {
-    id: '4',
-    user_id: 'placeholder',
-    original_image_url: 'https://images.unsplash.com/photo-1505691938895-1758d7feb511?w=400',
-    generated_image_url: null,
-    style: 'Industrial',
-    status: 'processing',
-    created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-    products: [],
-  },
-];
-
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - 12) / 2;
 
 export default function OtherScreen() {
   const router = useRouter();
+  const { user } = useAuth();
 
-  // TODO: replace useState stubs with useHistory() once hook exists:
-  // const { generations, loading, error, refetch } = useHistory();
-  const [generations] = useState<GenerationWithProducts[]>(MOCK_GENERATIONS);
-  const loading = false;
-  const error: string | null = null;
-  const refetch = () => {};
+  const [generations, setGenerations] = useState<GenerationWithProducts[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const userId = user?.id;
 
-  // TODO: restore once useHistory is wired — re-fetches on tab focus
-  // useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
+  const refetch = useCallback(() => {
+    if (!userId) return;
+    setLoading(true);
+    setError(null);
+    supabase
+      .from('generations')
+      .select('*, products(*)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .then(({ data, error: fetchError }) => {
+        if (fetchError) setError(fetchError.message);
+        else setGenerations(data ?? []);
+        setLoading(false);
+      });
+  }, [userId]);
+
+  useFocusEffect(useCallback(() => {
+    refetch();
+  }, [userId]));
 
   function handleCardPress(gen: GenerationWithProducts) {
-    // TODO: map gen.products to ProductResult[] once types/product.ts exists
-    try {
-      router.push({
-        pathname: '/results' as any,
-        params: {
-          generatedImageUrl: gen.generated_image_url ?? gen.original_image_url ?? '',
-          productsJson: JSON.stringify(gen.products),
-        },
-      });
-    } catch {
-      // /results screen not yet available — fail silently
-    }
+    router.push({
+      pathname: '/results',
+      params: {
+        generatedImageUrl: gen.generated_image_url ?? gen.original_image_url ?? '',
+        originalImageUri: gen.original_image_url ?? '',
+        productsJson: JSON.stringify(
+          gen.products.map((p: any) => ({ query: p.name, product: p }))
+        ),
+        selectedStyle: gen.style,
+      },
+    });
   }
 
   function formatDate(dateStr: string) {
@@ -171,9 +136,7 @@ export default function OtherScreen() {
           </Text>
           <TouchableOpacity
             style={s.ctaButton}
-            onPress={() => {
-              try { router.push('/(home)/home' as any); } catch {}
-            }}
+            onPress={() => router.push('/(home)/home')}
           >
             <Ionicons name="sparkles" size={15} color="#fff" />
             <Text style={s.ctaButtonText}>Design a Room</Text>
@@ -195,16 +158,14 @@ export default function OtherScreen() {
         ListHeaderComponent={
           <View style={s.header}>
             <View>
-              <Text style={s.headerTitle}>My Designs</Text>
+              <Text style={s.headerTitle}>History</Text>
               <Text style={s.headerSubtitle}>
                 {generations.length} room{generations.length !== 1 ? 's' : ''}
               </Text>
             </View>
             <TouchableOpacity
               style={s.newButton}
-              onPress={() => {
-                try { router.push('/(home)/home' as any); } catch {}
-              }}
+              onPress={() => router.push('/(home)/home')}
               activeOpacity={0.8}
             >
               <Ionicons name="add" size={16} color="#fff" />

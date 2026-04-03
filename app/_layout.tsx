@@ -106,7 +106,7 @@ export default function RootLayout() {
     <AuthProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
-        {/* Add your screens here */}
+        <Stack.Screen name="results" />
       </Stack>
     </AuthProvider>
   );

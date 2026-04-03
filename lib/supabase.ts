@@ -1,40 +1,56 @@
-/**
- * lib/supabase.ts — Supabase Client
- *
- * RELATED FILES:
- *   - context/AuthContext.tsx  → Consumes the supabase client for auth state
- *   - app/_layout.tsx          → AuthContext wraps the app here
- *   - .env                     → EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
- *
- * SETUP:
- *   1. Create a project at https://supabase.com
- *   2. Copy your URL + anon key into .env (never hard-code them)
- *   3. Install: npx expo install @supabase/supabase-js expo-secure-store
- *
- * ⚠️ LAUNCH CRASH NOTE:
- *   expo-secure-store is synchronous on first read but async on write.
- *   Do NOT call supabase.auth.getSession() at module load time — do it
- *   inside AuthContext after the component mounts, or you risk a crash
- *   on cold launch in production.
- */
-
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(
-    "[supabase.ts] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY in your .env file."
+    '[supabase.ts] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY in your .env file.'
   );
 }
 
+// AsyncStorage uses SQLite on iOS — no Keychain access, no cold-boot timing issues.
+// expo-secure-store (Keychain) was causing SIGABRT at ~684ms on cold launch before
+// the Keychain service was fully available.
+
+// [STARTUP SIDE EFFECT DISABLED: autoRefreshToken]
+// autoRefreshToken=true was scheduling a background token refresh on every cold
+// launch via AsyncStorage → SQLite (RCTNativeModule call). If the stored session
+// was stale or the refresh produced an unhandled rejection, it crashed via RCTFatal.
+// Set back to true once the crash is confirmed resolved.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: AsyncStorage,
-    autoRefreshToken: true,
+    autoRefreshToken: false,   // DISABLED — was triggering background refresh on startup
     persistSession: true,
     detectSessionInUrl: false,
   },
 });
+
+export async function signInWithApple() {
+  const AppleAuthentication = await import('expo-apple-authentication');
+  const Crypto = await import('expo-crypto');
+
+  const rawNonce = Math.random().toString(36).substring(2);
+  const hashedNonce = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    rawNonce
+  );
+
+  const credential = await AppleAuthentication.signInAsync({
+    requestedScopes: [
+      AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+    ],
+    nonce: hashedNonce,
+  });
+
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: 'apple',
+    token: credential.identityToken!,
+    nonce: rawNonce,
+  });
+
+  return { data, error };
+}
