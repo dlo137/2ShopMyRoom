@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
+import { supabase } from '@/lib/supabase';
 
 const colors = {
   bg: '#F9F9F8',
@@ -31,12 +32,42 @@ const radius = { md: 10, lg: 16, xl: 20, full: 999 };
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, isAnonymous } = useAuth();
 
-  const isPro = false;
-  const generationsCount = 0;
-  const displayName = user?.email?.split('@')[0] ?? 'User';
-  const email = user?.email ?? '';
+  const [isPro, setIsPro] = useState(false);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<string | null>(null);
+  const [creditsLeft, setCreditsLeft] = useState<number | null>(null);
+  const [generationsCount, setGenerationsCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from('profiles')
+      .select('is_pro_version, subscription_plan, credits_current, generations_count')
+      .eq('id', user.id)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setIsPro(data.is_pro_version ?? false);
+          setSubscriptionPlan(data.subscription_plan ?? null);
+          setCreditsLeft(data.credits_current ?? null);
+          setGenerationsCount(data.generations_count ?? 0);
+        }
+      });
+  }, [user?.id]);
+
+  const planLabel = isPro
+    ? subscriptionPlan?.includes('Weekly')
+      ? 'Weekly Pro'
+      : subscriptionPlan?.includes('Yearly')
+      ? 'Yearly Pro'
+      : 'Monthly Pro'
+    : 'Free Plan';
+
+  const displayName = isAnonymous
+    ? (user?.user_metadata?.display_name ?? 'Guest')
+    : (user?.email?.split('@')[0] ?? 'User');
+  const email = isAnonymous ? 'Anonymous Account' : (user?.email ?? '');
   const initials = displayName.charAt(0).toUpperCase();
 
   function handleSignOut() {
@@ -62,7 +93,14 @@ export default function ProfileScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            Alert.alert('Coming Soon', 'Account deletion will be available in a future update.');
+            try {
+              const { error } = await supabase.functions.invoke('delete-account');
+              if (error) throw error;
+              await signOut();
+              router.replace('/onboarding');
+            } catch (err: any) {
+              Alert.alert('Error', err?.message ?? 'Failed to delete account. Please try again.');
+            }
           },
         },
       ]
@@ -98,7 +136,7 @@ export default function ProfileScreen() {
                 size={16}
                 color={isPro ? '#F59E0B' : colors.textMuted}
               />
-              <Text style={s.planTitle}>{isPro ? 'Pro Plan' : 'Free Plan'}</Text>
+              <Text style={s.planTitle}>{planLabel}</Text>
             </View>
             {isPro && (
               <View style={s.proBadge}>
@@ -112,6 +150,15 @@ export default function ProfileScreen() {
               <Text style={s.statValue}>{generationsCount}</Text>
               <Text style={s.statLabel}>Rooms Designed</Text>
             </View>
+            {creditsLeft !== null && (
+              <>
+                <View style={s.statDivider} />
+                <View style={s.statItem}>
+                  <Text style={s.statValue}>{creditsLeft}</Text>
+                  <Text style={s.statLabel}>Generations Left</Text>
+                </View>
+              </>
+            )}
           </View>
         </View>
 
@@ -282,6 +329,11 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: colors.border,
   },
   statValue: {
     fontSize: 22,

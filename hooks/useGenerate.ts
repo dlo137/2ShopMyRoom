@@ -1,8 +1,82 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { generateRoom } from '../lib/nanoBanana';
-import { getProductsForRoom } from '../lib/serpapi';
+import { searchProduct as searchSerpAPI } from '../lib/serpapi';
+import { extractItemsFromImage } from '../lib/claude';
+import { searchGoogleShopping } from '../lib/googleShopping';
 import { Product, ProductResult } from '../types/product';
+
+// ── Provider flag ──────────────────────────────────────────────────────────
+// true  → Google Shopping (DataForSEO) first, SerpAPI as fallback
+// false → SerpAPI only
+const USE_GOOGLE_PRIMARY = true;
+// ───────────────────────────────────────────────────────────────────────────
+
+// ── Query optimizer ────────────────────────────────────────────────────────
+const MAX_QUERIES = 8;
+
+// Words that add noise but don't help shopping APIs find the right product
+const VAGUE_TERMS = new Set([
+  'nice', 'modern', 'aesthetic', 'beautiful', 'elegant', 'stylish', 'simple',
+  'minimalist', 'cozy', 'trendy', 'luxurious', 'unique', 'decorative',
+  'large', 'small', 'big', 'tiny', 'medium', 'tall', 'short',
+  'light', 'dark', 'bright', 'neutral', 'subtle', 'bold',
+  'traditional', 'classic', 'contemporary', 'industrial', 'rustic',
+  'various', 'some', 'multiple', 'several', 'a', 'the', 'with', 'and',
+]);
+
+// Queries that are too generic to yield useful shopping results
+const GENERIC_ITEMS = new Set([
+  'furniture', 'decor', 'decoration', 'item', 'object', 'thing',
+  'accessory', 'piece', 'element', 'fixture', 'hardware',
+  'wall', 'floor', 'ceiling', 'window', 'door', 'room',
+]);
+
+function cleanQueries(raw: string[]): string[] {
+  const cleaned = raw
+    .map((q) => {
+      const words = q
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '') // strip punctuation
+        .split(/\s+/)
+        .filter((w) => w.length > 1 && !VAGUE_TERMS.has(w));
+      return words.join(' ').trim();
+    })
+    .filter((q) => {
+      if (q.length < 4) return false;                     // too short
+      if (GENERIC_ITEMS.has(q)) return false;             // too generic (whole phrase)
+      const words = q.split(' ');
+      if (words.every((w) => GENERIC_ITEMS.has(w))) return false; // all words generic
+      return true;
+    });
+
+  // Deduplicate and cap
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const q of cleaned) {
+    if (!seen.has(q) && result.length < MAX_QUERIES) {
+      seen.add(q);
+      result.push(q);
+    }
+  }
+
+  console.log('[cleanQueries] raw:', raw);
+  console.log('[cleanQueries] cleaned:', result);
+  return result;
+}
+// ───────────────────────────────────────────────────────────────────────────
+
+async function searchWithFallback(query: string): Promise<Product | null> {
+  console.log(`[searchWithFallback] ▶ query: "${query}"`);
+  console.log(`[searchWithFallback] trying Google Shopping...`);
+  const results = await searchGoogleShopping(query);
+  if (results.length > 0) {
+    console.log(`[searchWithFallback] ✓ Google returned ${results.length} results for "${query}"`);
+    return results[0];
+  }
+  console.log(`[searchWithFallback] ✗ Google returned 0 results for "${query}" — no fallback (troubleshooting mode)`);
+  return null;
+}
 
 type Status =
   | 'idle'
@@ -101,18 +175,42 @@ export function useGenerate() {
 
       if (updateError) throw new Error(`DB update failed: ${updateError.message}`);
 
-      // 5. Extract + search products
+      // 5. Extract + clean items from generated image
       setStatus('extracting');
-      const productResults = await getProductsForRoom(generatedPublicUrl);
+      const rawItems = await extractItemsFromImage(generatedPublicUrl);
+      const items = cleanQueries(rawItems);
+      console.log(`[useGenerate] ${rawItems.length} raw → ${items.length} cleaned items`);
 
-      // 6. Save products to DB
+      // 6. Search products with dual-provider fallback
+      setStatus('searching');
+      const settled = await Promise.allSettled(
+        items.map((query) =>
+          searchWithFallback(query).then((product) => ({ query, product }))
+        )
+      );
+
+      const seenNames = new Set<string>();
+      const productResults: ProductResult[] = settled
+        .filter(
+          (r): r is PromiseFulfilledResult<ProductResult> =>
+            r.status === 'fulfilled' && r.value.product !== null
+        )
+        .map((r) => r.value)
+        .filter(({ product }) => {
+          const key = product!.title.toLowerCase().trim();
+          if (seenNames.has(key)) return false;
+          seenNames.add(key);
+          return true;
+        });
+
+      // 7. Save products to DB
       setStatus('saving');
       if (productResults.length > 0) {
         const rows = productResults
           .filter((r) => r.product !== null)
           .map((r) => ({
             generation_id: generationId,
-            name: r.product!.name,
+            name: r.product!.title,
             price: r.product!.price,
             image_url: r.product!.image_url,
             buy_url: r.product!.buy_url,
@@ -130,7 +228,27 @@ export function useGenerate() {
         }
       }
 
-      // 7. Done
+      // 8. Decrement credits and increment rooms designed
+      const userId = session?.user?.id;
+      if (userId) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('credits_current, generations_count')
+          .eq('id', userId)
+          .single();
+
+        if (profile) {
+          await supabase
+            .from('profiles')
+            .update({
+              credits_current: Math.max(0, (profile.credits_current ?? 0) - 1),
+              generations_count: (profile.generations_count ?? 0) + 1,
+            })
+            .eq('id', userId);
+        }
+      }
+
+      // 9. Done
       setGeneratedImageUrl(generatedPublicUrl);
       setProducts(productResults);
       setStatus('done');

@@ -22,7 +22,6 @@ const LOADING_STATUSES: LoadingStatus[] = ['uploading', 'generating', 'extractin
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
-
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState('Modern');
   const [selectedRoom, setSelectedRoom] = useState('Living Room');

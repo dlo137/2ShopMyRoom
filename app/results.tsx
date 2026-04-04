@@ -10,6 +10,8 @@ import {
   Share,
   Dimensions,
 } from 'react-native';
+import * as MediaLibrary from 'expo-media-library';
+import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -56,11 +58,21 @@ export default function ResultsScreen() {
     if (!generatedImageUrl) return;
     setSaving(true);
     try {
-      await Share.share({ message: generatedImageUrl });
-    } catch (err: any) {
-      if (!err?.message?.includes('cancel')) {
-        Alert.alert('Save Failed', 'Could not save the image. Please try again.');
+      const { status } = await MediaLibrary.requestPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Please allow photo access in Settings to save images.');
+        return;
       }
+      const filename = `shopmyroom-${Date.now()}.jpg`;
+      const localUri = (FileSystem.cacheDirectory ?? '') + filename;
+      const result = await FileSystem.downloadAsync(generatedImageUrl, localUri);
+      if (result.status !== 200) {
+        throw new Error(`Download failed with status ${result.status}`);
+      }
+      await MediaLibrary.saveToLibraryAsync(result.uri);
+      Alert.alert('Saved!', 'Your room design has been saved to your camera roll.');
+    } catch (err: any) {
+      Alert.alert('Save Failed', err?.message ?? 'Could not save the image. Please try again.');
     } finally {
       setSaving(false);
     }

@@ -38,19 +38,22 @@ export const PLANS = [
     price: "$2.99",
     period: "/ week",
     highlight: false,
+    generations: "50 generations / week",
   },
   {
     id: "ShopMyRoom.Monthly",
     label: "Monthly",
     price: "$4.99",
     period: "/ month",
-    highlight: true, // ← mark your recommended plan
+    highlight: false,
+    generations: "200 generations / month",
   },
   {
     id: "ShopMyRoom.Yearly",
     label: "Yearly",
     price: "$34.99",
     period: "/ year",
-    highlight: false,
+    highlight: true, // ← mark your recommended plan
+    generations: "300 generations / month",
   },
 ];

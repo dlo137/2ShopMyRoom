@@ -1,6 +1,12 @@
 import { supabase } from "@/lib/supabase";
 import type { Purchase } from "react-native-iap";
 
+function creditsForPlan(planId: string): number {
+  if (planId.includes("Weekly")) return 50;
+  if (planId.includes("Yearly")) return 300;
+  return 200; // Monthly default
+}
+
 /** Called after signup — upserts the profile row as a safety net alongside the DB trigger */
 export async function createProfile(userId: string, email: string) {
   const { error } = await supabase.from("profiles").upsert(
@@ -27,18 +33,23 @@ export async function updateProfileAfterPurchase(purchase: Purchase) {
   } = await supabase.auth.getUser();
   if (!user) return;
 
+  const planId = (purchase as any).id ?? (purchase as any).productId ?? "";
+  const credits = creditsForPlan(planId);
+
   const { error } = await supabase
     .from("profiles")
     .update({
       is_pro_version: true,
       is_trial_version: false,
-      subscription_plan: (purchase as any).id ?? (purchase as any).productId,
+      subscription_plan: planId,
       subscription_id: (purchase as any).transactionId ?? null,
       purchase_time: purchase.transactionDate
         ? new Date(Number(purchase.transactionDate)).toISOString()
         : new Date().toISOString(),
       entitlement: "pro",
       has_seen_paywall: true,
+      credits_max: credits,
+      credits_current: credits,
     })
     .eq("id", user.id);
 
@@ -48,11 +59,13 @@ export async function updateProfileAfterPurchase(purchase: Purchase) {
 }
 
 /** Called from subscription screen — works in dev and production */
-export async function updateProfileSubscription(subscribed: boolean) {
+export async function updateProfileSubscription(subscribed: boolean, planId = "ShopMyRoom.Monthly") {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
+
+  const credits = creditsForPlan(planId);
 
   const { error } = await supabase
     .from("profiles")
@@ -63,9 +76,11 @@ export async function updateProfileSubscription(subscribed: boolean) {
             is_trial_version: false,
             entitlement: "pro",
             has_seen_paywall: true,
-            subscription_plan: "ShopMyRoom.Monthly",
+            subscription_plan: planId,
             subscription_id: `dev_sim_${Date.now()}`,
             purchase_time: new Date().toISOString(),
+            credits_max: credits,
+            credits_current: credits,
           }
         : {
             has_seen_paywall: true,

@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import FloatingParticles from '../components/FloatingParticles';
+import { useAuth } from '../context/AuthContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -29,7 +31,7 @@ const SLIDES = [
   {
     id: '2',
     headline: 'Buy What\nYou See',
-    sub: 'Every piece in your redesign is shoppable. Tap to find real products that match your new look.',
+    sub: 'Every piece is shoppable. Tap to find real products that match your new look.',
     icon: 'bag-outline' as const,
     iconBg: '#F5EFE6',
     image: require('../assets/kitchen-angled.png'),
@@ -79,19 +81,24 @@ function FadeImage({ from, to }: { from: any; to: any }) {
 
 export default function Onboarding() {
   const router = useRouter();
+  const { signInAnonymously, session } = useAuth();
   const listRef = useRef<FlatList>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
     setActiveIndex(index);
   }
 
-  function handleNext() {
+  async function handleNext() {
     if (activeIndex < SLIDES.length - 1) {
       listRef.current?.scrollToIndex({ index: activeIndex + 1, animated: true });
     } else {
-      router.push('/signup');
+      if (!session) {
+        await signInAnonymously();
+      }
+      router.push('/generating');
     }
   }
 
@@ -99,6 +106,7 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView style={s.safe}>
+      <FloatingParticles />
       {/* Slides */}
       <FlatList
         ref={listRef}
@@ -137,10 +145,10 @@ export default function Onboarding() {
           <Ionicons name="arrow-forward" size={18} color="#2d3335" />
         </TouchableOpacity>
 
-        {/* Skip — only on first slide */}
+        {/* Sign Up — only on first slide */}
         {!isLast && (
           <TouchableOpacity onPress={() => router.push('/signup')} activeOpacity={0.7}>
-            <Text style={s.skip}>Skip</Text>
+            <Text style={s.skip}>Sign Up</Text>
           </TouchableOpacity>
         )}
       </View>

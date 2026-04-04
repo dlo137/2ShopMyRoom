@@ -24,22 +24,21 @@ export async function searchProduct(query: string): Promise<Product | null> {
       results.find((r) => r.source?.toLowerCase().includes('wayfair')) ?? results[0];
 
     return {
-      id: '',
-      generation_id: '',
-      name: result.title,
-      price: result.price,
-      image_url: result.thumbnail,
-      buy_url: result.link ?? result.product_link ?? result.serpapi_product_api,
-      source: 'google_shopping',
-      created_at: '',
+      title: result.title,
+      price: result.price ?? '',
+      image_url: result.thumbnail ?? '',
+      buy_url: result.link ?? result.product_link ?? result.serpapi_product_api ?? '',
+      source: 'serpapi',
     };
   } catch {
     return null;
   }
 }
 
+const MAX_ITEMS = 6;
+
 export async function getProductsForRoom(imageUrl: string): Promise<ProductResult[]> {
-  const items = await extractItemsFromImage(imageUrl);
+  const items = (await extractItemsFromImage(imageUrl)).slice(0, MAX_ITEMS);
 
   const settled = await Promise.allSettled(
     items.map((query) =>

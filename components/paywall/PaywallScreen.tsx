@@ -39,14 +39,17 @@ import {
   Image,
 } from "react-native";
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import type { Subscription } from "react-native-iap";
 
 type Props = {
-  onSuccess: () => void;
+  onSuccess: (planId: string) => void;
   onDismiss: () => void;
 };
 
 export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
+  const router = useRouter();
   const [products, setProducts] = useState<Subscription[]>([]);
   const [selectedId, setSelectedId] = useState<string>(
     PLANS.find((p) => p.highlight)?.id ?? PLANS[0].id
@@ -97,7 +100,7 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
     try {
       // purchase() resolves only after finishTransaction confirms the purchase
       await iapService.purchase(selectedId);
-      onSuccess();
+      onSuccess(selectedId);
     } catch (err: any) {
       Alert.alert("Purchase Failed", err?.message ?? "Something went wrong. Please try again.");
     } finally {
@@ -115,15 +118,25 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
 
   return (
     <LinearGradient
-      colors={["#f8fafc", "#eef2ff", "#f5f3ff"]}
+      colors={["#FDFAF6", "#F5EFE6", "#FDFAF6"]}
       style={{ flex: 1 }}
     >
-      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FDFAF6" />
       <View style={styles.flexFill}>
+        {/* Header row */}
+        <View style={styles.headerRow}>
+          <Pressable onPress={() => router.replace('/onboarding')} hitSlop={12}>
+            <Ionicons name="close" size={24} color={MUTED} />
+          </Pressable>
+          <Pressable onPress={() => Alert.alert("Restore Purchases", "Restoring your purchases…")} hitSlop={12}>
+            <Text style={styles.restoreText}>Restore</Text>
+          </Pressable>
+        </View>
         <View style={styles.topSection}>
           <View style={styles.iconWrap}>
+            <View style={styles.iconGlow} />
             <Image
-              source={require("../../assets/icon.png")}
+              source={require("@/assets/icon.png")}
               style={styles.icon}
               resizeMode="cover"
             />
@@ -167,10 +180,12 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
                   <Text style={styles.planLabel}>{plan.label}</Text>
                   {plan.highlight && <Text style={styles.badge}>BEST VALUE</Text>}
                 </View>
-                <Text style={styles.planPrice}>
-                  {getPriceForPlan(plan.id)}
-                  <Text style={styles.planPeriod}> {plan.period}</Text>
-                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.planPrice}>
+                    {getPriceForPlan(plan.id)}
+                  </Text>
+                  <Text style={styles.planGenerations}>{plan.generations}</Text>
+                </View>
               </Pressable>
             ))}
 
@@ -183,7 +198,7 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
               {purchasing ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.ctaText}>Subscribe Now</Text>
+                <Text style={styles.ctaText}>Start Designing</Text>
               )}
             </Pressable>
 
@@ -193,9 +208,7 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
               period. Manage or cancel anytime in your Apple ID settings.
             </Text>
 
-            <Pressable onPress={onDismiss}>
-              <Text style={styles.dismiss}>No thanks</Text>
-            </Pressable>
+
           </ScrollView>
         </View>
       </View>
@@ -203,16 +216,29 @@ export default function PaywallScreen({ onSuccess, onDismiss }: Props) {
   );
 }
 
-const TEXT = '#1a1a2e';
-const MUTED = '#6b7280';
-const INDIGO = '#6366f1';
-const INDIGO_DARK = '#4f46e5';
+const TEXT = '#1a1a18';
+const MUTED = '#6B6B68';
+const GOLD = '#C9A87C';
+const GOLD_DARK = '#b8966a';
 const styles = StyleSheet.create({
   flexFill: { flex: 1 },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 56,
+    paddingBottom: 4,
+  },
+  restoreText: {
+    fontSize: 13,
+    color: MUTED,
+    fontWeight: '500',
+  },
   topSection: {
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: 100,
+    paddingTop: 48,
     paddingHorizontal: 24,
   },
   bottomSection: {
@@ -231,6 +257,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
   },
+  iconGlow: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 32,
+    backgroundColor: '#F5C842',
+    shadowColor: '#F5C842',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 30,
+    elevation: 0,
+  },
   icon: {
     width: 120,
     height: 120,
@@ -240,7 +278,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderWidth: 1,
     borderColor: '#e5e7eb',
-    shadowColor: INDIGO_DARK,
+    shadowColor: GOLD_DARK,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.10,
     shadowRadius: 8,
@@ -260,27 +298,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     backgroundColor: '#fff',
   },
-  planCardSelected: { borderColor: INDIGO, backgroundColor: "#eef2ff" },
+  planCardSelected: { borderColor: '#F5C842', backgroundColor: "#FFFBEA" },
   planLabel: { fontSize: 16, fontWeight: "600", color: TEXT },
-  badge: { fontSize: 11, color: INDIGO, fontWeight: "700", marginTop: 2, backgroundColor: '#eef2ff', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  badge: { fontSize: 11, color: GOLD_DARK, fontWeight: "700", marginTop: 2, backgroundColor: '#F5EFE6', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   planPrice: { fontSize: 16, fontWeight: "700", color: TEXT },
   planPeriod: { fontSize: 13, fontWeight: "400", color: MUTED },
+  planGenerations: { fontSize: 11, color: MUTED, marginTop: 2 },
   ctaButton: {
-    backgroundColor: INDIGO,
+    backgroundColor: '#2d3335',
     borderRadius: 14,
     paddingVertical: 16,
     width: "100%",
     alignItems: "center",
     marginTop: 8,
     marginBottom: 16,
-    shadowColor: INDIGO_DARK,
+    shadowColor: GOLD_DARK,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 2,
   },
   ctaButtonDisabled: { opacity: 0.6 },
-  ctaText: { color: "#fff", fontSize: 17, fontWeight: "700" },
+  ctaText: { color: "#F5F0EB", fontSize: 17, fontWeight: "700" },
   legal: { fontSize: 11, color: MUTED, textAlign: "center", marginBottom: 16 },
   dismiss: { fontSize: 14, color: MUTED, textAlign: 'center', marginTop: 2 },
   debugPanel: {
@@ -295,6 +334,6 @@ const styles = StyleSheet.create({
   debugTitle: { color: MUTED, fontSize: 11, fontWeight: "700", marginBottom: 6 },
   debugScroll: { maxHeight: 200 },
   debugRow: { color: TEXT, fontSize: 10, fontFamily: "monospace", marginBottom: 3 },
-  debugTime: { color: INDIGO },
-  debugClose: { color: INDIGO, fontSize: 12, textAlign: "right", marginTop: 8 },
+  debugTime: { color: GOLD },
+  debugClose: { color: GOLD_DARK, fontSize: 12, textAlign: "right", marginTop: 8 },
 });

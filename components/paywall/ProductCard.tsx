@@ -8,9 +8,10 @@ type Props = {
 };
 
 const SOURCE_LABELS: Record<string, string> = {
+  google: 'Google',
+  serpapi: 'SerpAPI',
   wayfair: 'Wayfair',
   amazon: 'Amazon',
-  google_shopping: 'Google',
 };
 
 export default function ProductCard({ product }: Props) {
@@ -26,7 +27,7 @@ export default function ProductCard({ product }: Props) {
       </View>
 
       <View style={s.body}>
-        <Text style={s.name} numberOfLines={2}>{product.name}</Text>
+        <Text style={s.name} numberOfLines={2}>{product.title}</Text>
         <Text style={s.price}>{product.price}</Text>
         <TouchableOpacity
           style={s.button}
