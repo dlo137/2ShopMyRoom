@@ -11,11 +11,11 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, shadow } from '../../lib/theme';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const ZONE_SIZE = SCREEN_WIDTH - 32;
-const ZONE_HEIGHT = Math.round(ZONE_SIZE * 0.7);
+const CARD_PADDING = 16;
+const ZONE_WIDTH = SCREEN_WIDTH - CARD_PADDING * 2 - 8; // outer padding + inner card padding
+const ZONE_HEIGHT = Math.round(ZONE_WIDTH * 0.72);
 
 export type LoadingStatus = 'uploading' | 'generating' | 'extracting' | 'searching' | 'saving';
 
@@ -27,13 +27,7 @@ const STATUS_LABELS: Record<LoadingStatus, string> = {
   saving: 'Almost done...',
 };
 
-const STATUS_ORDER: LoadingStatus[] = [
-  'uploading',
-  'generating',
-  'extracting',
-  'searching',
-  'saving',
-];
+const STATUS_ORDER: LoadingStatus[] = ['uploading', 'generating', 'extracting', 'searching', 'saving'];
 
 type Props = {
   onImageSelected: (uri: string) => void;
@@ -42,12 +36,7 @@ type Props = {
   loadingStatus?: LoadingStatus;
 };
 
-export default function RoomUploader({
-  onImageSelected,
-  imageUri,
-  isLoading = false,
-  loadingStatus,
-}: Props) {
+export default function RoomUploader({ onImageSelected, imageUri, isLoading = false, loadingStatus }: Props) {
   async function pickFromLibrary() {
     if (isLoading) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -55,13 +44,8 @@ export default function RoomUploader({
       Alert.alert('Permission required', 'Please allow access to your photo library.');
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      onImageSelected(result.assets[0].uri);
-    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (!result.canceled && result.assets[0]) onImageSelected(result.assets[0].uri);
   }
 
   async function takePhoto() {
@@ -71,35 +55,42 @@ export default function RoomUploader({
       Alert.alert('Permission required', 'Please allow access to your camera.');
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      onImageSelected(result.assets[0].uri);
-    }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (!result.canceled && result.assets[0]) onImageSelected(result.assets[0].uri);
   }
 
   const currentStepIndex = loadingStatus ? STATUS_ORDER.indexOf(loadingStatus) : -1;
 
   return (
-    <View style={s.wrapper}>
-      {/* Upload zone */}
-      <TouchableOpacity
-        style={s.zone}
-        onPress={pickFromLibrary}
-        activeOpacity={0.9}
-        disabled={isLoading}
-      >
+    <View style={s.outerCard}>
+      <View style={s.zone}>
         {imageUri ? (
-          <Image source={{ uri: imageUri }} style={s.image} resizeMode="cover" />
+          <>
+            <Image source={{ uri: imageUri }} style={s.image} resizeMode="cover" />
+            {!isLoading && (
+              <TouchableOpacity style={s.changeBadge} onPress={pickFromLibrary} activeOpacity={0.8}>
+                <Ionicons name="camera-outline" size={13} color="#fff" />
+                <Text style={s.changeBadgeText}>Change</Text>
+              </TouchableOpacity>
+            )}
+          </>
         ) : (
           <View style={s.placeholder}>
-            <View style={s.iconWrap}>
-              <Ionicons name="image-outline" size={36} color={colors.textMuted} />
+            <View style={s.iconCircle}>
+              <Ionicons name="camera-outline" size={36} color="#000000" />
             </View>
-            <Text style={s.placeholderTitle}>Upload your room</Text>
-            <Text style={s.placeholderSub}>Tap to choose from library</Text>
+            <Text style={s.title}>Upload your room</Text>
+            <Text style={s.subtitle}>Take a photo or upload an image to{'\n'}start your AI redesign</Text>
+            <View style={s.buttons}>
+              <TouchableOpacity style={s.galleryBtn} onPress={pickFromLibrary} activeOpacity={0.85}>
+                <Ionicons name="cloud-upload-outline" size={17} color="#C9A87C" />
+                <Text style={s.galleryBtnText}>Gallery</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.cameraBtn} onPress={takePhoto} activeOpacity={0.85}>
+                <Ionicons name="camera-outline" size={17} color="#2d3335" />
+                <Text style={s.cameraBtnText}>Camera</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -110,50 +101,37 @@ export default function RoomUploader({
             <Text style={s.overlayLabel}>{STATUS_LABELS[loadingStatus]}</Text>
             <View style={s.dots}>
               {STATUS_ORDER.map((_, i) => (
-                <View
-                  key={i}
-                  style={[s.dot, i <= currentStepIndex ? s.dotActive : s.dotInactive]}
-                />
+                <View key={i} style={[s.dot, i <= currentStepIndex ? s.dotActive : s.dotInactive]} />
               ))}
             </View>
           </View>
         )}
-
-        {/* Change photo badge */}
-        {imageUri && !isLoading && (
-          <View style={s.changeBadge}>
-            <Ionicons name="camera-outline" size={13} color="#fff" />
-            <Text style={s.changeBadgeText}>Change</Text>
-          </View>
-        )}
-      </TouchableOpacity>
-
-      {/* Camera shortcut — only when no image selected */}
-      {!imageUri && !isLoading && (
-        <TouchableOpacity style={s.cameraRow} onPress={takePhoto} activeOpacity={0.7}>
-          <Ionicons name="camera-outline" size={16} color={colors.textSecondary} />
-          <Text style={s.cameraRowText}>Or take a photo</Text>
-        </TouchableOpacity>
-      )}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  wrapper: {
-    paddingHorizontal: 16,
-    gap: 10,
+  outerCard: {
+    marginHorizontal: CARD_PADDING,
+    backgroundColor: '#ffffff',
+    borderRadius: 28,
+    padding: 4,
+    shadowColor: '#2d3335',
+    shadowOffset: { width: 0, height: 24 },
+    shadowOpacity: 0.06,
+    shadowRadius: 48,
+    elevation: 8,
   },
   zone: {
-    width: ZONE_SIZE,
+    width: ZONE_WIDTH,
     height: ZONE_HEIGHT,
-    borderRadius: radius.xl,
+    borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
+    backgroundColor: '#f1f4f5',
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: 'rgba(173,179,181,0.2)',
     borderStyle: 'dashed',
-    ...shadow.md,
   },
   image: {
     width: '100%',
@@ -163,30 +141,83 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 24,
+    gap: 10,
+    padding: 32,
   },
-  iconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceSecondary,
+  iconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(242,223,194,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  placeholderTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#2d3335',
+    letterSpacing: -0.4,
   },
-  placeholderSub: {
+  subtitle: {
     fontSize: 13,
-    color: colors.textMuted,
+    color: '#5a6062',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+  galleryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(201,168,124,0.3)',
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 999,
+  },
+  galleryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#2d3335',
+  },
+  cameraBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: '#dee3e6',
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: 999,
+  },
+  cameraBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#2d3335',
+  },
+  changeBadge: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  changeBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#fff',
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
@@ -206,39 +237,6 @@ const s = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
-  dotActive: {
-    backgroundColor: '#fff',
-  },
-  dotInactive: {
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  changeBadge: {
-    position: 'absolute',
-    bottom: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-  },
-  changeBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  cameraRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  cameraRowText: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
+  dotActive: { backgroundColor: '#fff' },
+  dotInactive: { backgroundColor: 'rgba(255,255,255,0.3)' },
 });

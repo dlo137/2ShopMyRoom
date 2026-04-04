@@ -10,7 +10,7 @@ export default function HomeLayout() {
         // which can cause native module timing crashes on iOS.
         lazy: true,
         headerShown: false,
-        tabBarActiveTintColor: "#6366f1",
+        tabBarActiveTintColor: "#C4A882",
         tabBarInactiveTintColor: "#C4C3C0",
         tabBarStyle: {
           backgroundColor: "#FFFFFF",

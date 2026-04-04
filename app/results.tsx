@@ -8,13 +8,11 @@ import {
   StyleSheet,
   Alert,
   Share,
-  Platform,
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import * as FileSystem from 'expo-file-system';
 import { ProductResult } from '../types/product';
 import ProductShelf from '../components/paywall/ProductShelf';
 import { colors, radius, shadow } from '../lib/theme';
@@ -44,12 +42,6 @@ export default function ResultsScreen() {
   const hasOriginal = Boolean(originalImageUri);
   const displayImage = showBefore ? originalImageUri : generatedImageUrl;
 
-  async function downloadToLocal(): Promise<string> {
-    const localUri = FileSystem.cacheDirectory + `room-${Date.now()}.jpg`;
-    const { uri } = await FileSystem.downloadAsync(generatedImageUrl, localUri);
-    return uri;
-  }
-
   async function handleRegenerate() {
     router.push({
       pathname: '/(home)/home',
@@ -64,15 +56,9 @@ export default function ResultsScreen() {
     if (!generatedImageUrl) return;
     setSaving(true);
     try {
-      const localUri = await downloadToLocal();
-      await Share.share(
-        Platform.OS === 'ios'
-          ? { url: localUri }
-          : { message: generatedImageUrl }
-      );
+      await Share.share({ message: generatedImageUrl });
     } catch (err: any) {
       if (!err?.message?.includes('cancel')) {
-        console.error('[results] save error:', err);
         Alert.alert('Save Failed', 'Could not save the image. Please try again.');
       }
     } finally {
@@ -83,12 +69,9 @@ export default function ResultsScreen() {
   async function handleShare() {
     if (!generatedImageUrl) return;
     try {
-      const localUri = await downloadToLocal();
-      await Share.share(
-        Platform.OS === 'ios'
-          ? { url: localUri, message: 'Check out my AI room design from ShopMyRoom!' }
-          : { message: `Check out my AI room design from ShopMyRoom! ${generatedImageUrl}` }
-      );
+      await Share.share({
+        message: `Check out my AI room design from ShopMyRoom! ${generatedImageUrl}`,
+      });
     } catch (err: any) {
       if (!err?.message?.includes('cancel')) {
         Alert.alert('Share Failed', 'Could not share the image. Please try again.');

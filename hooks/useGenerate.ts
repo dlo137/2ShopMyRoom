@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from '../lib/supabase';
 import { generateRoom } from '../lib/nanoBanana';
 import { getProductsForRoom } from '../lib/serpapi';
@@ -28,14 +27,9 @@ export function useGenerate() {
       // 1. Upload original image
       setStatus('uploading');
 
-      // Ensure URI has file:// prefix required by FileSystem on iOS
-      console.log('[useGenerate] localImageUri:', localImageUri);
-      console.log('[useGenerate] FileSystem:', JSON.stringify(Object.keys(FileSystem)));
       const uri = localImageUri.startsWith('file://') ? localImageUri : `file://${localImageUri}`;
       console.log('[useGenerate] reading uri:', uri);
-      const base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: 'base64' as any,
-      });
+      const base64 = await readFileAsBase64(uri);
       console.log('[useGenerate] base64 length:', base64?.length);
       if (!base64) throw new Error('Failed to read image file');
 
@@ -150,6 +144,21 @@ export function useGenerate() {
   }
 
   return { status, generatedImageUrl, products, error, startGeneration };
+}
+
+// Read a local file URI and return its contents as a base64 string
+function readFileAsBase64(uri: string): Promise<string> {
+  return fetch(uri)
+    .then((res) => res.blob())
+    .then(
+      (blob) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve((reader.result as string).split(',')[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        })
+    );
 }
 
 // Decode base64 string to Uint8Array for Supabase storage upload

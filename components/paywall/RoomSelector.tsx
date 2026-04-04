@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, TouchableOpacity, Text, View, StyleSheet } from 'react-native';
-import { colors, radius, shadow } from '../../lib/theme';
+import { Ionicons } from '@expo/vector-icons';
 
 export const ROOMS = [
   'Living Room',
@@ -13,15 +13,17 @@ export const ROOMS = [
   'Outdoor',
 ];
 
-const ROOM_META: Record<string, { color: string; emoji: string }> = {
-  'Living Room': { color: '#E8E4DC', emoji: '🛋️' },
-  'Bedroom':     { color: '#D4E4EC', emoji: '🛏️' },
-  'Kitchen':     { color: '#EDE0D4', emoji: '🍳' },
-  'Bathroom':    { color: '#DDE8E2', emoji: '🚿' },
-  'Dining Room': { color: '#E4DCCC', emoji: '🪑' },
-  'Home Office': { color: '#DCDAD6', emoji: '💻' },
-  'Kids Room':   { color: '#EAD4E4', emoji: '🧸' },
-  'Outdoor':     { color: '#D4ECD4', emoji: '🌿' },
+type RoomMeta = { icon: keyof typeof Ionicons.glyphMap; iconFilled: keyof typeof Ionicons.glyphMap };
+
+const ROOM_META: Record<string, RoomMeta> = {
+  'Living Room': { icon: 'home-outline',      iconFilled: 'home' },
+  'Bedroom':     { icon: 'bed-outline',        iconFilled: 'bed' },
+  'Kitchen':     { icon: 'flame-outline',      iconFilled: 'flame' },
+  'Bathroom':    { icon: 'water-outline',      iconFilled: 'water' },
+  'Dining Room': { icon: 'restaurant-outline', iconFilled: 'restaurant' },
+  'Home Office': { icon: 'desktop-outline',    iconFilled: 'desktop' },
+  'Kids Room':   { icon: 'happy-outline',      iconFilled: 'happy' },
+  'Outdoor':     { icon: 'leaf-outline',       iconFilled: 'leaf' },
 };
 
 type Props = {
@@ -37,19 +39,23 @@ export default function RoomSelector({ selectedRoom, onRoomSelect }: Props) {
       contentContainerStyle={s.container}
     >
       {ROOMS.map((room) => {
-        const meta = ROOM_META[room] ?? { color: '#E8E8E8', emoji: '🏠' };
+        const meta = ROOM_META[room] ?? { icon: 'home-outline', iconFilled: 'home' };
         const isSelected = selectedRoom === room;
         return (
           <TouchableOpacity
             key={room}
             onPress={() => onRoomSelect(room)}
             activeOpacity={0.8}
-            style={s.card}
+            style={[s.chip, isSelected ? s.chipSelected : s.chipUnselected]}
           >
-            <View style={[s.swatch, { backgroundColor: meta.color }, isSelected && s.swatchSelected]}>
-              <Text style={s.emoji}>{meta.emoji}</Text>
-            </View>
-            <Text style={[s.label, isSelected && s.labelSelected]}>{room}</Text>
+            <Ionicons
+              name={isSelected ? meta.iconFilled : meta.icon}
+              size={28}
+              color={isSelected ? '#2d3335' : '#5a6062'}
+            />
+            <Text style={[s.label, isSelected ? s.labelSelected : s.labelUnselected]}>
+              {room}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -65,35 +71,30 @@ const s = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 4,
   },
-  card: {
-    width: 76,
+  chip: {
+    width: 100,
     alignItems: 'center',
-    gap: 6,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: 24,
+    gap: 10,
   },
-  swatch: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
-    ...shadow.sm,
+  chipSelected: {
+    backgroundColor: '#C9A87C',
   },
-  swatchSelected: {
-    borderColor: colors.primary,
-  },
-  emoji: {
-    fontSize: 26,
+  chipUnselected: {
+    backgroundColor: '#f1f4f5',
   },
   label: {
     fontSize: 11,
-    fontWeight: '500',
-    color: colors.textSecondary,
+    fontWeight: '700',
     textAlign: 'center',
+    lineHeight: 15,
   },
   labelSelected: {
-    color: colors.primary,
-    fontWeight: '700',
+    color: '#2d3335',
+  },
+  labelUnselected: {
+    color: '#5a6062',
   },
 });

@@ -6,6 +6,7 @@ import {
   Image,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Dimensions,
 } from 'react-native';
@@ -22,7 +23,7 @@ const colors = {
   text: '#1A1A18',
   textSecondary: '#6B6B68',
   textMuted: '#A3A39F',
-  primary: '#6366f1',
+  primary: '#C9A87C',
   border: '#E5E5E3',
   error: '#DC2626',
 };
@@ -71,6 +72,35 @@ export default function OtherScreen() {
   useFocusEffect(useCallback(() => {
     refetch();
   }, [userId]));
+
+  function handleDelete(gen: GenerationWithProducts) {
+    Alert.alert(
+      'Delete Design',
+      'This will permanently remove this design and its products.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            // Optimistically remove from UI
+            setGenerations((prev) => prev.filter((g) => g.id !== gen.id));
+            const { error } = await supabase
+              .from('generations')
+              .delete()
+              .eq('id', gen.id);
+            if (error) {
+              // Restore on failure
+              setGenerations((prev) => [gen, ...prev].sort(
+                (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              ));
+              Alert.alert('Error', 'Could not delete. Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  }
 
   function handleCardPress(gen: GenerationWithProducts) {
     router.push({
@@ -138,7 +168,7 @@ export default function OtherScreen() {
             style={s.ctaButton}
             onPress={() => router.push('/(home)/home')}
           >
-            <Ionicons name="sparkles" size={15} color="#fff" />
+            <Ionicons name="sparkles" size={15} color="#2d3335" />
             <Text style={s.ctaButtonText}>Design a Room</Text>
           </TouchableOpacity>
         </View>
@@ -168,7 +198,7 @@ export default function OtherScreen() {
               onPress={() => router.push('/(home)/home')}
               activeOpacity={0.8}
             >
-              <Ionicons name="add" size={16} color="#fff" />
+              <Ionicons name="add" size={16} color="#2d3335" />
               <Text style={s.newButtonText}>New</Text>
             </TouchableOpacity>
           </View>
@@ -181,6 +211,8 @@ export default function OtherScreen() {
             <TouchableOpacity
               style={s.card}
               onPress={() => handleCardPress(item)}
+              onLongPress={() => handleDelete(item)}
+              delayLongPress={400}
               activeOpacity={0.85}
             >
               <View style={s.imageWrap}>
@@ -194,6 +226,9 @@ export default function OtherScreen() {
                 <View style={[s.badge, isComplete ? s.badgeDone : s.badgePending]}>
                   <Text style={s.badgeText}>{isComplete ? 'Done' : 'Processing'}</Text>
                 </View>
+                <TouchableOpacity style={s.deleteBadge} onPress={() => handleDelete(item)} hitSlop={8}>
+                  <Ionicons name="trash-outline" size={12} color="#fff" />
+                </TouchableOpacity>
               </View>
 
               <View style={s.cardBody}>
@@ -268,7 +303,7 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   ctaButtonText: {
-    color: '#fff',
+    color: '#2d3335',
     fontSize: 15,
     fontWeight: '600',
   },
@@ -317,7 +352,7 @@ const s = StyleSheet.create({
   newButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#fff',
+    color: '#2d3335',
   },
 
   // Card
@@ -367,6 +402,17 @@ const s = StyleSheet.create({
     fontWeight: '700',
     color: '#fff',
     letterSpacing: 0.2,
+  },
+  deleteBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardBody: {
     padding: 10,

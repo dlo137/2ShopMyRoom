@@ -97,7 +97,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   buttonText: {
-    color: colors.primaryFg,
+    color: '#ffffff',
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
