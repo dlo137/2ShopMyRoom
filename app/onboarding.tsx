@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   Dimensions,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Image,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +24,7 @@ const SLIDES = [
     sub: 'Upload a photo of any room and watch AI transform it into your dream space in seconds.',
     icon: 'sparkles' as const,
     iconBg: '#F5EFE6',
+    image: require('../assets/home-potrait.png'),
   },
   {
     id: '2',
@@ -29,8 +32,50 @@ const SLIDES = [
     sub: 'Every piece in your redesign is shoppable. Tap to find real products that match your new look.',
     icon: 'bag-outline' as const,
     iconBg: '#F5EFE6',
+    image: require('../assets/kitchen-angled.png'),
   },
 ];
+
+function FadeImage({ from, to }: { from: any; to: any }) {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1000),
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 1500,
+          useNativeDriver: true,
+        }),
+        Animated.delay(4000),
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 1500,
+          useNativeDriver: true,
+        }),
+        Animated.delay(500),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
+
+  return (
+    <View style={s.imageContainer}>
+      <Animated.Image
+        source={from}
+        style={[s.slideImage, { opacity: fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
+        resizeMode="contain"
+      />
+      <Animated.Image
+        source={to}
+        style={[s.slideImage, s.overlayImage, { opacity: fadeAnim }]}
+        resizeMode="contain"
+      />
+    </View>
+  );
+}
 
 export default function Onboarding() {
   const router = useRouter();
@@ -66,10 +111,12 @@ export default function Onboarding() {
         onScroll={onScroll}
         renderItem={({ item }) => (
           <View style={s.slide}>
-            <View style={[s.iconCircle, { backgroundColor: item.iconBg }]}>
-              <Ionicons name={item.icon} size={52} color="#C9A87C" />
-            </View>
             <Text style={s.headline}>{item.headline}</Text>
+            {item.id === '1' ? (
+              <FadeImage from={require('../assets/emptyroom-angled.png')} to={require('../assets/home-angled.png')} />
+            ) : (
+              <FadeImage from={require('../assets/kitchen-angled.png')} to={require('../assets/kitchen-potrait.png')} />
+            )}
             <Text style={s.sub}>{item.sub}</Text>
           </View>
         )}
@@ -87,7 +134,7 @@ export default function Onboarding() {
         {/* CTA */}
         <TouchableOpacity style={s.button} onPress={handleNext} activeOpacity={0.85}>
           <Text style={s.buttonText}>{isLast ? 'Get Started' : 'Next'}</Text>
-          <Ionicons name={isLast ? 'arrow-forward' : 'arrow-forward'} size={18} color="#2d3335" />
+          <Ionicons name="arrow-forward" size={18} color="#2d3335" />
         </TouchableOpacity>
 
         {/* Skip — only on first slide */}
@@ -114,13 +161,18 @@ const s = StyleSheet.create({
     paddingHorizontal: 40,
     gap: 24,
   },
-  iconCircle: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
+  imageContainer: {
+    width: SCREEN_WIDTH * 0.85,
+    height: SCREEN_WIDTH * 0.85,
+  },
+  slideImage: {
+    width: SCREEN_WIDTH * 0.85,
+    height: SCREEN_WIDTH * 0.85,
+  },
+  overlayImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   headline: {
     fontSize: 44,
@@ -132,6 +184,8 @@ const s = StyleSheet.create({
   },
   sub: {
     fontSize: 16,
+    fontWeight: '600',
+    fontStyle: 'italic',
     color: '#6B6B68',
     textAlign: 'center',
     lineHeight: 24,

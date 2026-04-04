@@ -42,14 +42,14 @@ export const PLANS = [
   {
     id: "ShopMyRoom.Monthly",
     label: "Monthly",
-    price: "$7.99",
+    price: "$4.99",
     period: "/ month",
     highlight: true, // ← mark your recommended plan
   },
   {
     id: "ShopMyRoom.Yearly",
     label: "Yearly",
-    price: "$49.99",
+    price: "$34.99",
     period: "/ year",
     highlight: false,
   },
